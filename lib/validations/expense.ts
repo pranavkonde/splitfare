@@ -1,3 +1,4 @@
+import { validExpenseCursor } from "../expense-pagination";
 import { z } from "zod";
 import { ExpenseCategoryEnum } from "@/lib/validations/index";
 
@@ -53,7 +54,10 @@ export const ExpenseFilterSchema = z.object({
   sortBy: z.enum(["date", "amount"]).default("date"),
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
   limit: z.number().min(1).max(100).default(20),
-  cursor: z.string().datetime().optional(),
+  cursor: z.string().optional(),
+}).refine(({ cursor, sortBy }) => cursor === undefined || validExpenseCursor(cursor, sortBy), {
+  path: ["cursor"],
+  message: "Invalid cursor for the selected expense sort",
 });
 
 export type CreateExpenseApi = z.infer<typeof CreateExpenseApiSchema>;

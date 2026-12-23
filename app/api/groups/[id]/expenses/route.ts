@@ -1,3 +1,4 @@
+import { expenseCursor, expensePageFilter } from '@/lib/expense-pagination';
 import { withMiddleware, createResponse, createErrorResponse, AuthenticatedRequest } from '@/lib/api-utils';
 import { supabaseAdmin } from '@/supabase/admin';
 import { toDbUserId } from '@/lib/privy-utils';
@@ -50,69 +51,23 @@ const listExpenses = async (req: AuthenticatedRequest, { params }: { params: { i
       if (withSoftDeleteFilter) {
         q = q.is('deleted_at', null);
       }
-      return q;
+      const { category, paidBy, startDate, endDate, sortBy, sortOrder, cursor, limit } = validatedFilters;
+      if (category) q = q.eq('category', category);
+      if (paidBy) q = q.eq('created_by', paidBy);
+      if (startDate) q = q.gte('created_at', startDate);
+      if (endDate) q = q.lte('created_at', endDate);
+      if (cursor) q = q.or(expensePageFilter(cursor, sortBy, sortOrder));
+
+      const ascending = sortOrder === 'asc';
+      return q
+        .order(sortBy === 'date' ? 'created_at' : 'total_amount', { ascending })
+        .order('id', { ascending })
+        .limit(limit + 1);
     };
 
-    let query = buildQuery(true);
-
-    if (validatedFilters.category) {
-      query = query.eq('category', validatedFilters.category);
-    }
-    if (validatedFilters.paidBy) {
-      query = query.eq('created_by', validatedFilters.paidBy);
-    }
-    if (validatedFilters.startDate) {
-      query = query.gte('created_at', validatedFilters.startDate);
-    }
-    if (validatedFilters.endDate) {
-      query = query.lte('created_at', validatedFilters.endDate);
-    }
-
-    if (validatedFilters.cursor) {
-      if (validatedFilters.sortOrder === 'desc') {
-        query = query.lt('created_at', validatedFilters.cursor);
-      } else {
-        query = query.gt('created_at', validatedFilters.cursor);
-      }
-    }
-
-    query = query
-      .order(validatedFilters.sortBy === 'date' ? 'created_at' : 'total_amount', {
-        ascending: validatedFilters.sortOrder === 'asc',
-      })
-      .limit(validatedFilters.limit + 1); 
-
-    let { data: expenses, error: fetchError } = await query;
-
-    if (fetchError && (fetchError as any).code === '42703') {
-      query = buildQuery(false);
-
-      if (validatedFilters.category) {
-        query = query.eq('category', validatedFilters.category);
-      }
-      if (validatedFilters.paidBy) {
-        query = query.eq('created_by', validatedFilters.paidBy);
-      }
-      if (validatedFilters.startDate) {
-        query = query.gte('created_at', validatedFilters.startDate);
-      }
-      if (validatedFilters.endDate) {
-        query = query.lte('created_at', validatedFilters.endDate);
-      }
-      if (validatedFilters.cursor) {
-        if (validatedFilters.sortOrder === 'desc') {
-          query = query.lt('created_at', validatedFilters.cursor);
-        } else {
-          query = query.gt('created_at', validatedFilters.cursor);
-        }
-      }
-      query = query
-        .order(validatedFilters.sortBy === 'date' ? 'created_at' : 'total_amount', {
-          ascending: validatedFilters.sortOrder === 'asc',
-        })
-        .limit(validatedFilters.limit + 1);
-
-      const fallback = await query;
+    let { data: expenses, error: fetchError } = await buildQuery(true);
+    if (fetchError?.code === '42703') {
+      const fallback = await buildQuery(false);
       expenses = fallback.data;
       fetchError = fallback.error;
     }
@@ -125,7 +80,7 @@ const listExpenses = async (req: AuthenticatedRequest, { params }: { params: { i
     const safeExpenses = expenses || [];
     const hasNextPage = safeExpenses.length > validatedFilters.limit;
     const paginatedExpenses = hasNextPage ? safeExpenses.slice(0, -1) : safeExpenses;
-    const nextCursor = hasNextPage && paginatedExpenses.length > 0 ? paginatedExpenses[paginatedExpenses.length - 1].created_at : null;
+    const nextCursor = hasNextPage && paginatedExpenses.length > 0 ? expenseCursor(paginatedExpenses[paginatedExpenses.length - 1], validatedFilters.sortBy) : null;
 
     return createResponse({
       items: paginatedExpenses,
