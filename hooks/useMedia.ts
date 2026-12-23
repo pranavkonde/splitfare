@@ -29,10 +29,11 @@ interface UseMediaOptions {
 }
 
 export function useMedia({ groupId, limit = 20 }: UseMediaOptions) {
-  const { getAccessToken, authenticated } = usePrivy();
+  const { getAccessToken, authenticated, ready, user } = usePrivy();
+  const accountId = ready && authenticated ? user?.id : undefined;
 
   return useInfiniteQuery({
-    queryKey: ['media', groupId],
+    queryKey: ['media', groupId, accountId, limit],
     queryFn: async ({ pageParam }) => {
       const url = new URL(`/api/groups/${groupId}/media`, window.location.origin);
       url.searchParams.set('limit', limit.toString());
@@ -50,7 +51,7 @@ export function useMedia({ groupId, limit = 20 }: UseMediaOptions) {
       const payload = await res.json();
       return payload.data;
     },
-    enabled: !!groupId && authenticated,
+    enabled: Boolean(groupId && accountId),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     initialPageParam: null,
   });

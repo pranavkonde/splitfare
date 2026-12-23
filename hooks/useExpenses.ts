@@ -33,10 +33,11 @@ interface UseExpensesOptions extends Partial<ExpenseFilter> {
 }
 
 export function useExpenses({ groupId, ...filters }: UseExpensesOptions) {
-  const { getAccessToken } = usePrivy();
+  const { getAccessToken, authenticated, ready, user } = usePrivy();
+  const accountId = ready && authenticated ? user?.id : undefined;
 
   return useInfiniteQuery({
-    queryKey: ["expenses", groupId, filters],
+    queryKey: ["expenses", groupId, accountId, filters],
     queryFn: async ({ pageParam }) => {
       const token = await getAccessToken();
       const params = new URLSearchParams();
@@ -62,6 +63,6 @@ export function useExpenses({ groupId, ...filters }: UseExpensesOptions) {
     },
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.nextCursor || null,
-    enabled: !!groupId,
+    enabled: Boolean(groupId && accountId),
   });
 }
