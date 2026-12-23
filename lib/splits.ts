@@ -1,5 +1,3 @@
-import { SplitType } from "./validations/expense";
-
 export interface SplitResult {
   userId: string;
   amount: number;
@@ -33,6 +31,7 @@ export const validateExactSplit = (
   totalAmount: number,
   splits: { userId: string; amount: number }[]
 ): boolean => {
+  if (splits.some(({ amount }) => amount < 0)) return false;
   const sum = splits.reduce((acc, s) => acc + s.amount, 0);
   return Math.abs(sum - totalAmount) < 0.001;
 };
@@ -46,21 +45,11 @@ export const calculatePercentageSplit = (
     throw new Error("Percentages must sum to 100%");
   }
 
-  const results = splits.map((s) => ({
-    userId: s.userId,
-    amount: Math.floor(totalAmount * (s.percentage / 100) * 100) / 100,
-  }));
-
-  const distributed = results.reduce((acc, r) => acc + r.amount, 0);
-  let remainderCents = Math.round((totalAmount - distributed) * 100);
-
-  return results.map((r, index) => {
-    if (remainderCents > 0 && splits[index].percentage > 0) {
-      r.amount += 0.01;
-      remainderCents--;
-    }
-    return { userId: r.userId, amount: roundToTwo(r.amount) };
-  });
+  // Normalize accepted rounding differences before distributing cents.
+  return calculateSharesSplit(totalAmount, splits.map(({ userId, percentage }) => ({
+    userId,
+    shares: percentage,
+  })));
 };
 
 export const calculateSharesSplit = (
