@@ -9,14 +9,18 @@ export interface Transaction {
 export const simplifyDebts = (balances: Record<string, number>): Transaction[] => {
   const transactions: Transaction[] = [];
 
-  let debtors = Object.entries(balances)
-    .filter(([_, balance]) => balance < -0.001)
-    .map(([userId, balance]) => ({ userId, balance: Math.abs(balance) }))
+  const entries = Object.entries(balances).map(([userId, balance]) => ({
+    userId,
+    balance: Math.sign(balance) * roundToTwo(Math.abs(balance)),
+  }));
+
+  const debtors = entries
+    .filter(({ balance }) => balance < 0)
+    .map(({ userId, balance }) => ({ userId, balance: -balance }))
     .sort((a, b) => b.balance - a.balance);
 
-  let creditors = Object.entries(balances)
-    .filter(([_, balance]) => balance > 0.001)
-    .map(([userId, balance]) => ({ userId, balance }))
+  const creditors = entries
+    .filter(({ balance }) => balance > 0)
     .sort((a, b) => b.balance - a.balance);
 
   let debtorIdx = 0;

@@ -2,6 +2,12 @@ import { describe, it, expect } from "vitest";
 import { simplifyDebts } from "../lib/debt-simplifier";
 
 describe("Debt Simplifier", () => {
+  it("skips sub-cent payments while keeping payable debts", () => {
+    expect(simplifyDebts({ a: -1, b: 1, c: -0.004, d: 0.004 })).toEqual([
+      { from: "a", to: "b", amount: 1 },
+    ]);
+  });
+
   it("should simplify debts for 3 people", () => {
     // A owes B 10, B owes C 10
     // Simplified: A owes C 10
