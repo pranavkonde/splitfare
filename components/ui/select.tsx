@@ -7,6 +7,8 @@ import { cn } from "@/lib/cn"
 const SelectContext = React.createContext<{
   value?: string
   onValueChange?: (value: string) => void
+  triggerId: string
+  listId: string
   isOpen: boolean
   setIsOpen: (open: boolean) => void
 } | null>(null)
@@ -22,6 +24,8 @@ const Select = ({
   defaultValue?: string
   containerClassName?: string
 }) => {
+  const listId = React.useId()
+  const [triggerId, setTriggerId] = React.useState(listId + "-trigger")
   const [value, setValue] = React.useState(defaultValue)
   const [isOpen, setIsOpen] = React.useState(false)
 
@@ -31,13 +35,65 @@ const Select = ({
     }
   }, [defaultValue])
 
+  const containerRef = React.useRef<HTMLDivElement>(null)
+  const restoreFocus = React.useCallback(() => {
+    containerRef.current?.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')?.focus()
+    setIsOpen(false)
+  }, [])
+
   const handleValueChange = React.useCallback((newValue: string) => {
     setValue(newValue)
     onValueChange?.(newValue)
-    setIsOpen(false)
-  }, [onValueChange])
+    restoreFocus()
+  }, [onValueChange, restoreFocus])
 
-  const containerRef = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (!isOpen) return
+    const root = containerRef.current
+    const trigger = root?.querySelector<HTMLButtonElement>('[aria-haspopup="listbox"]')
+    if (trigger) setTriggerId(trigger.id)
+    const selected = root?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')
+    const first = root?.querySelector<HTMLElement>('[role="option"]')
+    const target = selected ?? first
+    target?.focus()
+  }, [isOpen])
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented) return
+    if (!isOpen) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault()
+        setIsOpen(true)
+      }
+      return
+    }
+    if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      restoreFocus()
+      return
+    }
+    const options = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]'))
+    if (!options.length) return
+    const current = options.indexOf(document.activeElement as HTMLElement)
+    let next = current
+    switch (event.key) {
+      case "ArrowDown": next = Math.min(current + 1, options.length - 1); break
+      case "ArrowUp": next = Math.max(current - 1, 0); break
+      case "Home": next = 0; break
+      case "End": next = options.length - 1; break
+      case "Enter":
+      case " ":
+        if (current < 0) return
+        event.preventDefault()
+        options[current].click()
+        return
+      default: return
+    }
+    event.preventDefault()
+    options[next].focus()
+  }
+
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -49,8 +105,15 @@ const Select = ({
   }, [])
 
   return (
-    <SelectContext.Provider value={{ value, onValueChange: handleValueChange, isOpen, setIsOpen }}>
-      <div ref={containerRef} className={cn("relative w-full", containerClassName)}>
+    <SelectContext.Provider value={{ value, listId, triggerId, onValueChange: handleValueChange, isOpen, setIsOpen }}>
+      <div
+        ref={containerRef}
+        className={cn("relative w-full", containerClassName)}
+        onKeyDown={handleKeyDown}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false)
+        }}
+      >
         {children}
       </div>
     </SelectContext.Provider>
@@ -68,6 +131,10 @@ const SelectTrigger = React.forwardRef<
     <button
       ref={ref}
       type="button"
+      id={context.triggerId}
+      aria-haspopup="listbox"
+      aria-expanded={context.isOpen}
+      aria-controls={context.isOpen ? context.listId : undefined}
       onClick={() => context.setIsOpen(!context.isOpen)}
       className={cn(
         "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
@@ -94,7 +161,7 @@ const SelectContent = ({ children, className }: any) => {
   if (!context || !context.isOpen) return null
 
   return (
-    <div className={cn(
+    <div id={context.listId} role="listbox" aria-labelledby={context.triggerId} className={cn(
       "absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover text-popover-foreground shadow-md animate-in fade-in zoom-in-95",
       className
     )}>
@@ -117,9 +184,12 @@ const SelectItem = React.forwardRef<
   return (
     <div
       ref={ref}
+      role="option"
+      aria-selected={isSelected}
+      tabIndex={-1}
       onClick={() => context.onValueChange?.(value)}
       className={cn(
-        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         !isSelected &&
           "hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100",
         isSelected &&
