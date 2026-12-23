@@ -8,6 +8,18 @@ describe("Balance Calculator", () => {
     { id: "u3", name: "Charlie" },
   ];
 
+  it("returns positive zero after a debt is paid in installments", () => {
+    const expenses = [{
+      id: "e1", paidById: "u1", amount: 10,
+      splits: [{ userId: "u2", amount: 10 }],
+    }];
+    const settlements = [9.9, 0.1].map((amount, i) => ({
+      id: String(i), payerId: "u2", payeeId: "u1", amount,
+    }));
+    expect(calculateNetBalances(members, expenses, settlements))
+      .toEqual({ u1: 0, u2: 0, u3: 0 });
+  });
+
   it("should calculate balance correctly with expenses", () => {
     const expenses = [
       {

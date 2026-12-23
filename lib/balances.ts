@@ -55,7 +55,9 @@ export const calculateNetBalances = (
   });
 
   Object.keys(balances).forEach((userId) => {
-    balances[userId] = roundToTwo(balances[userId]);
+    const rounded = roundToTwo(balances[userId]);
+    // A tiny negative residue after repayment can round to -0.
+    balances[userId] = rounded === 0 ? 0 : rounded;
   });
 
   return balances;
