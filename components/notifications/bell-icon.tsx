@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { Badge } from "@/components/ui/badge";
@@ -10,11 +10,17 @@ import { Button } from "@/components/ui/button";
 
 export function BellIcon() {
   const { unreadCount } = useNotifications();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
-      <Button 
+      <Button
+        ref={trigger}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
         variant="ghost" 
         size="icon" 
         className="relative h-10 w-10"
@@ -31,7 +37,12 @@ export function BellIcon() {
         )}
       </Button>
 
-      <BottomSheet open={isOpen} onOpenChange={setIsOpen}>
+      <BottomSheet
+        title="Notifications"
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        onCloseFocus={() => trigger.current?.focus()}
+      >
         <div className="max-h-[80vh] flex flex-col">
           <NotificationList />
         </div>
