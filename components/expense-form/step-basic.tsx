@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { 
   FormControl, 
@@ -34,6 +35,7 @@ interface StepBasicProps {
 }
 
 export function StepBasic({ members }: StepBasicProps) {
+  const [amountDraft, setAmountDraft] = useState<string | null>(null);
   const { control } = useFormContext<ExpenseFormValues>();
   
   return (
@@ -61,11 +63,17 @@ export function StepBasic({ members }: StepBasicProps) {
             <FormControl>
               <Input
                 placeholder="$0.00"
-                value={field.value ? formatCurrencyInput(field.value.toString()) : ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const numeric = parseCurrency(val);
-                  field.onChange(numeric);
+                {...field}
+                inputMode="decimal"
+                value={amountDraft ?? (field.value ? formatCurrencyInput(String(field.value)) : "")}
+                onChange={(event) => {
+                  const draft = formatCurrencyInput(event.target.value);
+                  setAmountDraft(draft);
+                  field.onChange(parseCurrency(draft));
+                }}
+                onBlur={() => {
+                  setAmountDraft(null);
+                  field.onBlur();
                 }}
               />
             </FormControl>

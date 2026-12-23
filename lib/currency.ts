@@ -10,8 +10,10 @@ export const formatCurrencyInput = (value: string): string => {
 
   const numericValue = value.replace(/[^0-9.]/g, '');
   
+  if (!numericValue) return '';
+
   const parts = numericValue.split('.');
-  let integerPart = parts[0];
+  let integerPart = parts[0] || '0';
   const decimalPart = parts.length > 1 ? parts[1].slice(0, 2) : '';
 
   integerPart = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
