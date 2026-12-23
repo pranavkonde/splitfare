@@ -8,24 +8,26 @@ import { Notification } from "@/lib/validations";
 import { resolvePrivyAccessToken } from "@/lib/privy-token";
 
 export function useNotifications() {
-  const { authenticated, ready, getAccessToken } = usePrivy();
+  const { authenticated, ready, user, getAccessToken } = usePrivy();
+  const accountId = ready && authenticated ? user?.id : undefined;
+  const queryKey = ["notifications", accountId] as const;
   const queryClient = useQueryClient();
 
   const fetchNotifications = useCallback(async (): Promise<Notification[]> => {
-    if (!authenticated) return [];
+    if (!accountId) return [];
 
     const token = await resolvePrivyAccessToken(getAccessToken);
     if (!token) return [];
 
     apiClient.setToken(token);
     return apiClient.notifications.list();
-  }, [authenticated, getAccessToken]);
+  }, [accountId, getAccessToken]);
 
   const notificationsQuery = useQuery<Notification[]>({
-    queryKey: ["notifications", authenticated],
+    queryKey,
     queryFn: fetchNotifications,
-    enabled: ready && authenticated,
-    refetchInterval: authenticated ? 30000 : false,
+    enabled: Boolean(accountId),
+    refetchInterval: accountId ? 30000 : false,
     refetchOnWindowFocus: false,
   });
 
@@ -38,7 +40,7 @@ export function useNotifications() {
       await apiClient.notifications.markAsRead(id);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey, exact: true });
     },
   });
 
@@ -51,11 +53,11 @@ export function useNotifications() {
       await apiClient.notifications.markAllAsRead();
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey, exact: true });
     },
   });
 
-  const notifications = notificationsQuery.data ?? [];
+  const notifications = accountId ? notificationsQuery.data ?? [] : [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return {
