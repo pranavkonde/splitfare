@@ -10,7 +10,7 @@ export class AppError extends Error {
     this.details = details;
     this.name = 'AppError';
 
-    Error.captureStackTrace(this, this.constructor);
+    Error.captureStackTrace?.(this, this.constructor);
   }
 
   toJSON(): { success: false; error: { message: string; code?: string; details?: any } } {
