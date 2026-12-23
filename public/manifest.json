@@ -7,22 +7,9 @@
   "orientation": "portrait",
   "background_color": "#020617",
   "theme_color": "#020617",
-  "categories": ["finance", "utilities"],
-  "screenshots": [
-    {
-      "src": "/screenshot-1.png",
-      "sizes": "1280x720",
-      "type": "image/png",
-      "form_factor": "wide",
-      "label": "SplitFare Dashboard"
-    },
-    {
-      "src": "/screenshot-2.png",
-      "sizes": "720x1280",
-      "type": "image/png",
-      "form_factor": "narrow",
-      "label": "Expense Details"
-    }
+  "categories": [
+    "finance",
+    "utilities"
   ],
   "icons": [
     {
