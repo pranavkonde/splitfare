@@ -1,5 +1,5 @@
-import { ApiResponse } from './api-utils';
-import { 
+import type { ApiResponse } from './api-utils';
+import type {
   User, CreateUser, 
   Group, CreateGroup, 
   Expense, CreateExpense, 
@@ -44,22 +44,30 @@ class ApiClient {
       headers,
     });
 
+    const invalidResponse = () => Object.assign(
+      new Error(response.ok
+        ? 'Invalid response from server'
+        : ['Request failed:', response.status, response.statusText].join(' ').trim()),
+      { status: response.status }
+    );
+
     let result: ApiResponse<T>;
     try {
       result = await response.json();
     } catch {
-      throw new Error(response.ok ? 'Invalid response from server' : `Request failed: ${response.status} ${response.statusText}`);
+      throw invalidResponse();
     }
 
-    if (!result.success) {
-      const message = 'error' in result ? result.error.message : 'An unexpected error occurred';
-      const error = new Error(message);
-      if ('error' in result) {
-        (error as any).code = result.error.code;
-        (error as any).details = result.error.details;
-      }
-      (error as any).status = response.status;
-      throw error;
+    if (result?.success === false && typeof result.error?.message === 'string') {
+      throw Object.assign(new Error(result.error.message), {
+        status: response.status,
+        code: result.error.code,
+        details: result.error.details,
+      });
+    }
+
+    if (!response.ok || result?.success !== true) {
+      throw invalidResponse();
     }
 
     return result.data;
